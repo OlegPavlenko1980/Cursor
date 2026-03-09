@@ -1,0 +1,54 @@
+# =============================================================
+# Bitrix REST API — .htaccess security rules
+# =============================================================
+
+# --- Force HTTPS ------------------------------------------------
+RewriteEngine On
+RewriteCond %{HTTPS} !=on
+RewriteRule ^(.*)$ https://%{HTTP_HOST}/$1 [R=301,L]
+
+# --- Block suspicious user-agents & scanners -------------------
+RewriteCond %{HTTP_USER_AGENT} (sqlmap|nikto|nessus|havij|acunetix|w3af|nmap|masscan|dirbuster|gobuster) [NC]
+RewriteRule .* - [F,L]
+
+# --- Block direct access to internal files ----------------------
+<FilesMatch "\.(php|inc|bak|sql|log|sh|env|yml|yaml|json|lock|git)$">
+    Require all denied
+</FilesMatch>
+
+# Allow only the API entry point
+<Files "index.php">
+    Require all granted
+</Files>
+
+# --- Security headers -------------------------------------------
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "DENY"
+    Header always set X-XSS-Protection "1; mode=block"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+    Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+    Header always set Permissions-Policy "geolocation=(), camera=(), microphone=()"
+
+    # Remove server identity leaks
+    Header unset X-Powered-By
+    Header unset Server
+</IfModule>
+
+# --- Limit request body size (10 MB) ---------------------------
+LimitRequestBody 10485760
+
+# --- Disable directory listing ----------------------------------
+Options -Indexes
+
+# --- Block access to hidden files (.git, .env, etc.) -----------
+RedirectMatch 404 /\.(?!well-known/)
+
+# --- URL rewriting to API router --------------------------------
+RewriteEngine On
+RewriteBase /api/
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)$ index.php?route=$1 [QSA,L]
